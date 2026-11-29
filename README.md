@@ -8,6 +8,7 @@
 ![Whisper](https://img.shields.io/badge/OpenAI%20Whisper-large--v3-412991)
 ![Intel Arc](https://img.shields.io/badge/GPU-Intel%20Arc%20B580%20(XPU)-0071C5?logo=intel&logoColor=white)
 ![Gemini](https://img.shields.io/badge/AI-Gemini%20free%20tier-8E75B2?logo=googlegemini&logoColor=white)
+![Google Cloud](https://img.shields.io/badge/Google%20Cloud-OAuth%20%C2%B7%20Drive%20%C2%B7%20YouTube%20APIs-4285F4?logo=googlecloud&logoColor=white)
 ![YouTube](https://img.shields.io/badge/YouTube-Studio%20%2B%20Data%20API%20v3-FF0000?logo=youtube&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-11-0078D6?logo=windows&logoColor=white)
 ![Cost](https://img.shields.io/badge/running%20cost-%E2%82%B10-success)
@@ -74,6 +75,60 @@ flowchart LR
 | Google APIs | OAuth 2.0 (desktop client), Drive API v3 (read-only), YouTube Data API v3 |
 | Uploading | Playwright driving Google Chrome (YouTube Studio) · or YouTube Data API `videos.insert` + `captions.insert` |
 | OS integration | Detached background process, Windows toast notifications, keep-awake, desktop shortcut |
+| Cloud | Google Cloud project (OAuth 2.0 + Drive API + YouTube Data API v3) · Google AI Studio (Gemini API) · GitHub |
+
+## ☁️ Cloud architecture
+
+The app is a **hybrid**: the heavy work (GPU transcription, video files, review) stays on the local Windows PC,
+while account access, AI and publishing run on Google's cloud — all inside free tiers, with **no billing account**.
+
+```mermaid
+flowchart LR
+    subgraph PC["🖥️ Local Windows PC"]
+        APP[Desktop app<br/>CustomTkinter]
+        WH[Whisper large-v3<br/>Intel Arc GPU]
+        UP[Background uploader<br/>+ Playwright Chrome]
+        ST[(state.json<br/>tokens/ · logs/)]
+        APP --- WH
+        APP --- ST
+        APP -->|GO| UP
+    end
+
+    subgraph GCP["☁️ Google Cloud project · coachvee-yt-automator"]
+        OA[OAuth 2.0<br/>Desktop client<br/>+ consent screen]
+        DR[Google Drive API v3<br/>read-only]
+        YT[YouTube Data API v3<br/>videos + captions]
+    end
+
+    subgraph AIS["✨ Google AI Studio"]
+        GM[Gemini API<br/>3.5-flash → flash-lite]
+    end
+
+    YS[YouTube Studio<br/>web]
+    GH[GitHub<br/>source code]
+
+    APP -->|sign-in + token refresh| OA
+    APP -->|list & download Output N| DR
+    APP -->|Taglish phrases / video frames| GM
+    UP -->|upload + schedule + .srt| YT
+    UP -->|browser upload path| YS
+    PC -.->|git push| GH
+```
+
+| Cloud service | What it does here | Access / scope | Cost |
+|---|---|---|---|
+| **Google Cloud project** | Hosts the OAuth client and the enabled APIs; one project for the whole app (ready to extend to other social platforms) | Desktop OAuth client, consent screen in *Testing* mode (only listed test users can sign in) | ₱0 (no billing account) |
+| **OAuth 2.0** | Signs in two separate Google accounts — one for Drive, one for the YouTube channel — and refreshes tokens automatically | Every sign-in is checked against the expected email via `userinfo.email`; wrong account = nothing saved | ₱0 |
+| **Google Drive API v3** | Finds and downloads the week's `Output N` videos from the editor's shared folder | `drive.readonly` — the app can never change or delete Drive files | ₱0 |
+| **YouTube Data API v3** | Uploads videos as private + scheduled and attaches English captions | `youtube.upload`, `youtube.force-ssl` (captions) · daily quota handled by waiting for the midnight-Pacific reset | ₱0 (default quota) |
+| **Google AI Studio — Gemini API** | Taglish → English subtitle translation, titles and descriptions; reads on-screen text from frames for text-only videos | API key in local `config.json`; automatic fallback to a lighter model when busy | ₱0 (free tier) |
+| **YouTube Studio (web)** | Upload path driven by Playwright while the Cloud project is unverified (API uploads from unverified projects are locked to private) | Dedicated Chrome profile, signed in by hand once | ₱0 |
+| **GitHub** | Source control and documentation (this repo) | Allow-list `.gitignore` keeps keys, tokens and videos off GitHub | ₱0 |
+
+**What stays local:** the video files, Whisper transcription (no audio ever goes to a cloud speech service),
+OAuth tokens, the Gemini key, upload history (`state.json`) and logs.
+**What goes to the cloud:** only what each step needs — Drive downloads, short text phrases (or 16 still frames)
+to Gemini, and the finished video + `.srt` to YouTube.
 
 ## 📁 Repository layout
 
