@@ -83,7 +83,7 @@ The app is a **hybrid**: the heavy work (GPU transcription, video files, review)
 while account access, AI and publishing run on Google's cloud — all inside free tiers, with **no billing account**.
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph PC["🖥️ Local Windows PC"]
         APP[Desktop app<br/>CustomTkinter]
         WH[Whisper large-v3<br/>Intel Arc GPU]
